@@ -34,7 +34,7 @@
 
 1. 在刚创建的仓库页面点 **Add file → Upload files**。
 2. 打开项目文件夹，把以下内容拖进上传框：
-   - 网页文件：`index.html`、`problem.html`、`login.html`、`register.html`、`admin.html`
+   - 网页文件：`index.html`、`problem.html`、`view.html`、`login.html`、`register.html`、`admin.html`
    - 三个文件夹：`css`、`js`、`data`
    - `README.md`、`DEPLOY.md`
    - （`server.js` 和 `start.bat` 只用于本地，可传可不传）

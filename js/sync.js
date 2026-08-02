@@ -81,6 +81,26 @@ window.OJ_SYNC = (() => {
     );
   }
 
+  // 生成 data/announcements.js 文件内容
+  function announcementsFileContent(list) {
+    return (
+      "/* 数据文件：公告\n" +
+      " * 可在管理后台添加/编辑/删除，或手动编辑本文件后推送到 GitHub。 */\n" +
+      "window.OJ_DATA = window.OJ_DATA || {};\n" +
+      "window.OJ_DATA.announcements = " + JSON.stringify(list, null, 2) + ";\n"
+    );
+  }
+
+  // 生成 data/settings.js 文件内容
+  function settingsFileContent(s) {
+    return (
+      "/* 数据文件：系统设置\n" +
+      " * 可在管理后台修改，或手动编辑本文件后推送到 GitHub。 */\n" +
+      "window.OJ_DATA = window.OJ_DATA || {};\n" +
+      "window.OJ_DATA.settings = " + JSON.stringify(s, null, 2) + ";\n"
+    );
+  }
+
   // 解析导出的数据文件内容（用于导入）
   function parseDataFile(text) {
     const m = text.match(/=\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*;?\s*$/);
@@ -241,43 +261,89 @@ window.OJ_SYNC = (() => {
     }
   }
 
-  // 拉取仓库里最新的账号数据（登录前刷新用，避免页面数据过期）
+  // 拉取仓库里最新的数据文件（登录前刷新用，避免页面数据过期）
   // 优先用 raw 免 Token 地址（所有访客都可用），失败时回退到 API
-  async function fetchLatestUsers() {
+  async function fetchLatestData(fileName, expectArray) {
     const s = getSettings();
     const repoCfg = (window.OJ_CONFIG && window.OJ_CONFIG.repo) || {};
     const owner = (s && s.owner) || repoCfg.owner;
     const repo = (s && s.repo) || repoCfg.repo;
     const branch = (s && s.branch) || repoCfg.branch || "main";
     if (!owner || !repo) return null;
+    const path = "data/" + fileName;
 
     try {
       const url = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" +
-        encodeURIComponent(branch) + "/data/users.js";
+        encodeURIComponent(branch) + "/" + path;
       const res = await fetch(url);
       if (res.ok) {
         const parsed = parseDataFile(await res.text());
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        if (expectArray ? Array.isArray(parsed) : (parsed && typeof parsed === "object" && !Array.isArray(parsed))) return parsed;
       }
     } catch (e) { /* 继续尝试 API */ }
 
     if (s && s.token) {
       try {
-        const latest = await getFile("data/users.js");
+        const latest = await getFile(path);
         if (latest.exists) {
           const parsed = parseDataFile(latest.text);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+          if (expectArray ? Array.isArray(parsed) : (parsed && typeof parsed === "object" && !Array.isArray(parsed))) return parsed;
         }
       } catch (e) { /* 忽略 */ }
     }
     return null;
   }
 
+  async function fetchLatestUsers() {
+    return fetchLatestData("users.js", false);
+  }
+
+  async function fetchLatestAnnouncements() {
+    return fetchLatestData("announcements.js", true);
+  }
+
+  async function fetchLatestSettings() {
+    return fetchLatestData("settings.js", false);
+  }
+
+  // 通用账号变更：读取仓库最新账号 → 应用变更函数 → 提交（含 409 重试）
+  // applyFn(current) 返回新账号对象；返回 null 表示无需改动
+  async function commitUsersWith(applyFn, message) {
+    let attempts = 0;
+    for (;;) {
+      const latest = await getFile("data/users.js");
+      let current = {};
+      if (latest.exists) {
+        try {
+          const parsed = parseDataFile(latest.text);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) current = parsed;
+        } catch (e) { /* 忽略 */ }
+      }
+      const next = applyFn(current);
+      if (!next) return { merged: current, unchanged: true };
+      try {
+        await putFile(
+          "data/users.js",
+          usersFileContent(next),
+          latest.exists ? latest.sha : null,
+          message
+        );
+        return { merged: next };
+      } catch (e) {
+        if (e.status !== 409 || attempts >= MAX_RETRY) throw e;
+        attempts++;
+        await sleep(RETRY_DELAY_MS);
+      }
+    }
+  }
+
   // 立即同步全部数据文件
-  async function syncAll(problems, users) {
+  async function syncAll(problems, users, announcements, settings) {
     const r1 = await commitFile("data/problems.js", problemsFileContent(problems), "HYOJ: sync problems");
     const r2 = await commitFile("data/users.js", usersFileContent(users), "HYOJ: sync users");
-    return [r1, r2];
+    const r3 = await commitFile("data/announcements.js", announcementsFileContent(announcements || []), "HYOJ: sync announcements");
+    const r4 = await commitFile("data/settings.js", settingsFileContent(settings || {}), "HYOJ: sync settings");
+    return [r1, r2, r3, r4];
   }
 
   return {
@@ -288,11 +354,16 @@ window.OJ_SYNC = (() => {
     saveLocalFile: saveLocalFile,
     problemsFileContent: problemsFileContent,
     usersFileContent: usersFileContent,
+    announcementsFileContent: announcementsFileContent,
+    settingsFileContent: settingsFileContent,
     parseDataFile: parseDataFile,
     commitFile: commitFile,
     commitProblems: commitProblems,
     commitUsers: commitUsers,
+    commitUsersWith: commitUsersWith,
     fetchLatestUsers: fetchLatestUsers,
+    fetchLatestAnnouncements: fetchLatestAnnouncements,
+    fetchLatestSettings: fetchLatestSettings,
     syncAll: syncAll
   };
 })();

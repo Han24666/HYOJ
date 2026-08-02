@@ -10,46 +10,40 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="index.html">HYOJ</a>
-      <span class="brand-sub">零成本在线评测系统</span>
+      <span class="brand-sub">管理后台</span>
       <div class="user-box" id="user-box"></div>
     </div>
   </header>
 
   <main class="container" id="admin-main">
     <h1>管理后台</h1>
-    <p class="muted">
-      <a href="index.html">返回题目列表</a> · 数据保存在 data/ 目录的数据文件中；配置 GitHub 同步后，
-      保存/删除/注册会自动提交到仓库，所有浏览器共享同一份数据。
-    </p>
+    <p class="muted"><a href="index.html">返回主页</a> · 参照 HUSTOJ 常用后台功能（题目 / 公告 / 用户 / 设置），数据保存在 data/ 目录。</p>
 
-    <section class="panel">
-      <h2>GitHub 自动同步（可选）</h2>
-      <p class="muted">
-        配置后，保存/删除题目、注册账号都会自动提交到仓库的 <code>data/</code> 目录；
-        提交后 GitHub Pages 约 1~3 分钟自动更新。Token 需要仓库 Contents 读写权限（创建方法见 README）。
-      </p>
-      <div class="row">
-        <label>仓库（用户名/仓库名）
-          <input class="form-input" id="sync-repo" placeholder="如 HanGe666/hyoj">
-        </label>
-        <label>分支
-          <input class="form-input" id="sync-branch" value="main">
-        </label>
+    <nav class="admin-nav">
+      <button type="button" class="admin-tab active" data-tab="dashboard">仪表盘</button>
+      <button type="button" class="admin-tab" data-tab="problems">题目管理</button>
+      <button type="button" class="admin-tab" data-tab="announcements">公告管理</button>
+      <button type="button" class="admin-tab" data-tab="users">用户管理</button>
+      <button type="button" class="admin-tab" data-tab="settings">系统设置</button>
+      <button type="button" class="admin-tab" data-tab="sync">同步与备份</button>
+    </nav>
+
+    <!-- 仪表盘 -->
+    <section class="panel admin-panel" id="tab-dashboard">
+      <h2>仪表盘</h2>
+      <div class="stat-cards">
+        <div class="stat-card"><div class="stat-num" id="stat-problems">0</div><div class="muted">题目</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-users">0</div><div class="muted">用户</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-announcements">0</div><div class="muted">公告</div></div>
       </div>
-      <div class="form-row">
-        <label for="sync-token">GitHub Token（仅保存在本浏览器，不会写入仓库）</label>
-        <input class="form-input" id="sync-token" type="password" placeholder="ghp_… 或 github_pat_…">
-      </div>
-      <div class="admin-actions">
-        <button type="button" class="btn" id="sync-save-btn">保存设置</button>
-        <button type="button" class="btn-neutral" id="sync-now-btn">立即同步全部数据</button>
-      </div>
-      <div class="form-success" id="sync-status" hidden></div>
+      <p class="muted" id="dash-sync-hint"></p>
     </section>
 
-    <section class="panel">
-      <h2>添加题目</h2>
+    <!-- 题目管理 -->
+    <section class="panel admin-panel" id="tab-problems" hidden>
+      <h2 id="problem-form-title">添加题目</h2>
       <form id="problem-form" novalidate>
+        <input type="hidden" id="p-edit-id">
         <div class="row">
           <label>编号
             <input class="form-input" id="p-id" placeholder="如 P1004">
@@ -109,40 +103,159 @@
         <div id="case-rows"></div>
         <div class="admin-actions">
           <button type="button" class="btn-ghost" id="add-case-btn">+ 添加测试点</button>
-          <button type="submit" class="btn">保存题目</button>
+          <button type="submit" class="btn" id="problem-save-btn">保存题目</button>
+          <button type="button" class="btn-neutral" id="problem-cancel-edit" hidden>取消编辑</button>
         </div>
         <div class="form-error" id="form-error" hidden></div>
         <div class="form-success" id="form-success" hidden></div>
       </form>
-    </section>
 
-    <section class="panel">
-      <h2>全部题目数据</h2>
+      <h3>全部题目数据</h3>
       <table class="table" id="custom-list">
         <thead>
           <tr><th>编号</th><th>标题</th><th>测试点</th><th>操作</th></tr>
         </thead>
         <tbody></tbody>
       </table>
+      <div class="form-success" id="file-status" hidden></div>
     </section>
 
-    <section class="panel">
+    <!-- 公告管理 -->
+    <section class="panel admin-panel" id="tab-announcements" hidden>
+      <h2 id="announcement-form-title">添加公告</h2>
+      <form id="announcement-form" novalidate>
+        <input type="hidden" id="a-edit-id">
+        <div class="form-row">
+          <label for="a-title">标题</label>
+          <input class="form-input" id="a-title">
+        </div>
+        <div class="form-row">
+          <label for="a-content">内容</label>
+          <textarea class="form-input" id="a-content" rows="4"></textarea>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn" id="a-save-btn">保存公告</button>
+          <button type="button" class="btn-neutral" id="a-cancel-btn" hidden>取消编辑</button>
+        </div>
+        <div class="form-error" id="a-error" hidden></div>
+        <div class="form-success" id="a-success" hidden></div>
+      </form>
+
+      <h3>已有公告</h3>
+      <table class="table" id="announcement-list">
+        <thead>
+          <tr><th>标题</th><th>时间</th><th>操作</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- 用户管理 -->
+    <section class="panel admin-panel" id="tab-users" hidden>
+      <h2>添加用户</h2>
+      <form id="user-form" novalidate>
+        <div class="row">
+          <label>用户名
+            <input class="form-input" id="u-name">
+          </label>
+          <label>密码
+            <input class="form-input" id="u-pass" type="password">
+          </label>
+          <label>角色
+            <select class="form-input" id="u-role">
+              <option value="user">普通用户</option>
+              <option value="admin">管理员</option>
+            </select>
+          </label>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn">添加用户</button>
+        </div>
+        <div class="form-error" id="u-error" hidden></div>
+        <div class="form-success" id="u-success" hidden></div>
+      </form>
+
+      <h3>用户列表</h3>
+      <table class="table" id="user-list">
+        <thead>
+          <tr><th>用户名</th><th>角色</th><th>注册时间</th><th>操作</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- 系统设置 -->
+    <section class="panel admin-panel" id="tab-settings" hidden>
+      <h2>系统设置</h2>
+      <form id="settings-form" novalidate>
+        <div class="row">
+          <label>站点名称
+            <input class="form-input" id="s-site-name">
+          </label>
+          <label>公告板标题
+            <input class="form-input" id="s-board-title">
+          </label>
+        </div>
+        <div class="form-row">
+          <label><input type="checkbox" id="s-allow-register"> 开放注册（关闭后新用户无法注册）</label>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn">保存设置</button>
+        </div>
+        <div class="form-error" id="s-error" hidden></div>
+        <div class="form-success" id="s-success" hidden></div>
+      </form>
+    </section>
+
+    <!-- 同步与备份 -->
+    <section class="panel admin-panel" id="tab-sync" hidden>
+      <h2>GitHub 自动同步（部署后使用）</h2>
+      <p class="muted">
+        配置后，保存/删除题目、公告、用户、设置都会自动提交到仓库的 <code>data/</code> 目录；
+        提交后 GitHub Pages 约 1~3 分钟自动更新。Token 需要仓库 Contents 读写权限。
+      </p>
+      <div class="row">
+        <label>仓库（用户名/仓库名）
+          <input class="form-input" id="sync-repo" placeholder="如 Han24666/HYOJ">
+        </label>
+        <label>分支
+          <input class="form-input" id="sync-branch" value="main">
+        </label>
+      </div>
+      <div class="form-row">
+        <label for="sync-token">GitHub Token（仅保存在本浏览器，不会写入仓库）</label>
+        <input class="form-input" id="sync-token" type="password" placeholder="ghp_… 或 github_pat_…">
+      </div>
+      <div class="admin-actions">
+        <button type="button" class="btn" id="sync-save-btn">保存设置</button>
+        <button type="button" class="btn-neutral" id="sync-now-btn">立即同步全部数据</button>
+      </div>
+      <div class="form-success" id="sync-status" hidden></div>
+
       <h2>数据文件（备份 / 迁移）</h2>
       <p class="muted">
-        下载数据文件后放入仓库 <code>data/</code> 目录并推送，所有人都会加载这些数据；
-        换浏览器时也可以把文件导入回来恢复数据（未配置 GitHub 同步时使用）。
+        下载数据文件放入仓库 <code>data/</code> 目录并推送，所有人都会加载这些数据；
+        换浏览器时也可以导入恢复。
       </p>
       <div class="admin-actions">
         <button type="button" class="btn-neutral" id="dl-problems-btn">下载 problems.js</button>
         <button type="button" class="btn-neutral" id="dl-users-btn">下载 users.js</button>
+        <button type="button" class="btn-neutral" id="dl-announcements-btn">下载 announcements.js</button>
+        <button type="button" class="btn-neutral" id="dl-settings-btn">下载 settings.js</button>
         <label class="btn-neutral upload-label">导入 problems.js
           <input type="file" id="import-problems" accept=".js,application/javascript" hidden>
         </label>
         <label class="btn-neutral upload-label">导入 users.js
           <input type="file" id="import-users" accept=".js,application/javascript" hidden>
         </label>
+        <label class="btn-neutral upload-label">导入 announcements.js
+          <input type="file" id="import-announcements" accept=".js,application/javascript" hidden>
+        </label>
+        <label class="btn-neutral upload-label">导入 settings.js
+          <input type="file" id="import-settings" accept=".js,application/javascript" hidden>
+        </label>
       </div>
-      <div class="form-success" id="file-status" hidden></div>
+      <div class="form-success" id="file-status-sync" hidden></div>
     </section>
   </main>
 
@@ -150,8 +263,11 @@
     <p class="muted">基于 GitHub Pages + Judge0 免费构建，仅用于学习。</p>
   </footer>
 
+  <script src="js/config.js"></script>
   <script src="data/problems.js"></script>
   <script src="data/users.js"></script>
+  <script src="data/announcements.js"></script>
+  <script src="data/settings.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/store.js"></script>
   <script src="js/sync.js"></script>

@@ -1,11 +1,12 @@
 /* ============================================================
- * 页面逻辑：题目列表页 + 题目详情/提交页
+ * 页面逻辑：主页（公告板）/ 题目列表 / 题目详情与提交
  * ============================================================ */
 "use strict";
 
 (function () {
-  const problems = window.OJ_STORE ? window.OJ_STORE.getAllProblems() : [];
   const cfg = window.OJ_CONFIG || {};
+  const store = window.OJ_STORE;
+  const problems = store ? store.getAllProblems() : [];
 
   function esc(s) {
     return String(s)
@@ -38,6 +39,55 @@
     ERR: "评测失败"
   };
 
+  /* ---------------- 主页：公告板 ---------------- */
+  const board = document.getElementById("announcement-board");
+  if (board) {
+    const settings = store ? store.getSettings() : {};
+    const brand = document.getElementById("site-name");
+    const hero = document.getElementById("hero-title");
+    const boardTitle = document.getElementById("board-title");
+
+    function applySettings() {
+      const s = store ? store.getSettings() : {};
+      const name = s.siteName || "HYOJ";
+      document.title = name + " · 在线评测";
+      if (brand) brand.textContent = name;
+      if (hero) hero.textContent = "欢迎来到 " + name;
+      if (boardTitle) boardTitle.textContent = s.announcementTitle || "公告板";
+    }
+
+    function renderAnnouncements() {
+      const list = store ? store.sortedAnnouncements() : [];
+      board.innerHTML = "";
+      if (!list.length) {
+        board.innerHTML = "<p class='muted'>暂无公告</p>";
+        return;
+      }
+      list.forEach(a => {
+        const div = document.createElement("div");
+        div.className = "announcement";
+        const date = a.createdAt ? new Date(a.createdAt).toLocaleString("zh-CN") : "";
+        div.innerHTML =
+          "<div class='announcement-title'>" + esc(a.title || "公告") + "</div>" +
+          "<div class='announcement-meta'>" + esc(date) + "</div>" +
+          "<div class='announcement-content'>" + esc(a.content || "").replace(/\n/g, "<br>") + "</div>";
+        board.appendChild(div);
+      });
+    }
+
+    applySettings();
+    renderAnnouncements();
+    if (store && store.refreshLatestAnnouncements) {
+      store.refreshLatestAnnouncements()
+        .then(() => {
+          applySettings();
+          renderAnnouncements();
+        })
+        .catch(() => {});
+    }
+    return;
+  }
+
   /* ---------------- 题目列表页 ---------------- */
   const tbody = document.querySelector("#problem-table tbody");
   if (tbody) {
@@ -45,7 +95,7 @@
       tbody.innerHTML = "<tr><td colspan='5' class='empty'>暂无题目，请到管理后台添加或编辑 data/problems.js。</td></tr>";
     }
     problems.forEach(p => {
-      const href = "problem.html?id=" + encodeURIComponent(p.id);
+      const href = "view.html?id=" + encodeURIComponent(p.id);
       const tr = document.createElement("tr");
       tr.innerHTML =
         "<td><a href='" + href + "'>" + esc(p.id) + "</a></td>" +
@@ -65,7 +115,7 @@
   const params = new URLSearchParams(location.search);
   const problem = problems.find(p => p.id === params.get("id"));
   if (!problem) {
-    problemView.innerHTML = "<div class='empty'>未找到题目，<a href='index.html'>返回题目列表</a></div>";
+    problemView.innerHTML = "<div class='empty'>未找到题目，<a href='problem.html'>返回题目列表</a></div>";
     return;
   }
   document.title = problem.title + " · HYOJ";
@@ -194,7 +244,6 @@
     const cls = verdictClass[v.code] || "pending";
     overallEl.innerHTML = "<span class='verdict big " + cls + "'>" + (verdictLabel[v.code] || v.name) + "</span>";
 
-    // 未评测的测试点标记出来
     const rows = resultTbody.querySelectorAll("tr");
     for (let i = res.results.length; i < rows.length; i++) {
       rows[i].querySelectorAll("td")[1].innerHTML = "<span class='verdict pending'>未评测</span>";
@@ -206,7 +255,7 @@
     if (!OJ_AUTH.currentUser()) {
       alert("请先登录后再提交代码。");
       location.href = "login.html?return=" +
-        encodeURIComponent("problem.html?id=" + encodeURIComponent(problem.id));
+        encodeURIComponent("view.html?id=" + encodeURIComponent(problem.id));
       return;
     }
 

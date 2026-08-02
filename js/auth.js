@@ -116,6 +116,9 @@ window.OJ_AUTH = (() => {
 
   async function register(username, password) {
     const name = (username || "").trim();
+    if (window.OJ_STORE && window.OJ_STORE.getSettings && window.OJ_STORE.getSettings().allowRegister === false) {
+      return { ok: false, msg: "当前不允许注册，请联系管理员开通" };
+    }
     if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,20}$/.test(name)) {
       return { ok: false, msg: "用户名需为 2~20 位的中文、字母、数字或下划线" };
     }
@@ -197,6 +200,98 @@ window.OJ_AUTH = (() => {
     localStorage.removeItem(SESSION_KEY);
   }
 
+  // 合并提交成功后统一刷新内存/缓存/覆盖层
+  function applyMergedUsers(merged) {
+    window.OJ_DATA = window.OJ_DATA || {};
+    window.OJ_DATA.users = merged;
+    setUsersCache(merged);
+    clearLocalUsers();
+  }
+
+  /* ---- 管理后台的账号管理 ---- */
+  async function addUser(username, password, role) {
+    const name = (username || "").trim();
+    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,20}$/.test(name)) {
+      return { ok: false, msg: "用户名需为 2~20 位的中文、字母、数字或下划线" };
+    }
+    if (!password || password.length < 4) {
+      return { ok: false, msg: "密码至少需要 4 位" };
+    }
+    if (getAllUsers()[name]) {
+      return { ok: false, msg: "该用户名已存在" };
+    }
+    const sync = window.OJ_SYNC;
+    if (!sync) return { ok: false, msg: "同步模块不可用" };
+    const newUser = {
+      pass: await hashPassword(password),
+      role: role === "admin" ? "admin" : "user",
+      createdAt: Date.now()
+    };
+    try {
+      const result = await sync.commitUsersWith(current => Object.assign({}, current, { [name]: newUser }), "HYOJ: add user " + name);
+      if (result.unchanged) return { ok: false, msg: "用户未变更" };
+      applyMergedUsers(result.merged);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: "保存失败：" + e.message };
+    }
+  }
+
+  async function setUserRole(name, role) {
+    const sync = window.OJ_SYNC;
+    if (!sync) return { ok: false, msg: "同步模块不可用" };
+    const nextRole = role === "admin" ? "admin" : "user";
+    try {
+      const result = await sync.commitUsersWith(current => {
+        if (!current[name]) return null;
+        return Object.assign({}, current, { [name]: Object.assign({}, current[name], { role: nextRole }) });
+      }, "HYOJ: set role " + name + " -> " + nextRole);
+      if (result.unchanged) return { ok: false, msg: "用户不存在" };
+      applyMergedUsers(result.merged);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: "保存失败：" + e.message };
+    }
+  }
+
+  async function setUserPassword(name, password) {
+    if (!password || password.length < 4) {
+      return { ok: false, msg: "密码至少需要 4 位" };
+    }
+    const sync = window.OJ_SYNC;
+    if (!sync) return { ok: false, msg: "同步模块不可用" };
+    try {
+      const pass = await hashPassword(password);
+      const result = await sync.commitUsersWith(current => {
+        if (!current[name]) return null;
+        return Object.assign({}, current, { [name]: Object.assign({}, current[name], { pass: pass }) });
+      }, "HYOJ: reset password " + name);
+      if (result.unchanged) return { ok: false, msg: "用户不存在" };
+      applyMergedUsers(result.merged);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: "保存失败：" + e.message };
+    }
+  }
+
+  async function removeUser(name) {
+    const sync = window.OJ_SYNC;
+    if (!sync) return { ok: false, msg: "同步模块不可用" };
+    try {
+      const result = await sync.commitUsersWith(current => {
+        if (!current[name]) return null;
+        const next = Object.assign({}, current);
+        delete next[name];
+        return next;
+      }, "HYOJ: remove user " + name);
+      if (result.unchanged) return { ok: false, msg: "用户不存在" };
+      applyMergedUsers(result.merged);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: "保存失败：" + e.message };
+    }
+  }
+
   // 同步成功后：文件数据更新为当前账号集合
   function markSynced() {
     const merged = getAllUsers();
@@ -232,7 +327,9 @@ window.OJ_AUTH = (() => {
         (isAdmin() ? "<a href='admin.html'>管理后台</a>" : "") +
         "<a href='#' data-action='logout'>退出</a>";
     } else {
-      box.innerHTML = "<a href='login.html'>登录</a><a href='register.html'>注册</a>";
+      const allowRegister = !window.OJ_STORE || !window.OJ_STORE.getSettings || window.OJ_STORE.getSettings().allowRegister !== false;
+      box.innerHTML = "<a href='login.html'>登录</a>" +
+        (allowRegister ? "<a href='register.html'>注册</a>" : "");
     }
   }
 
@@ -279,6 +376,11 @@ window.OJ_AUTH = (() => {
     const regForm = document.getElementById("register-form");
     if (regForm) {
       const btn = regForm.querySelector("button[type='submit']");
+      const closedEl = document.getElementById("register-closed");
+      if (closedEl && window.OJ_STORE && window.OJ_STORE.getSettings && window.OJ_STORE.getSettings().allowRegister === false) {
+        closedEl.hidden = false;
+        regForm.hidden = true;
+      }
       regForm.addEventListener("submit", async e => {
         e.preventDefault();
         const errEl = document.getElementById("form-error");
@@ -324,6 +426,10 @@ window.OJ_AUTH = (() => {
     currentUser: currentUser,
     isAdmin: isAdmin,
     getAllUsers: getAllUsers,
+    addUser: addUser,
+    setUserRole: setUserRole,
+    setUserPassword: setUserPassword,
+    removeUser: removeUser,
     importUsers: importUsers,
     markSynced: markSynced,
     initHeader: initHeader

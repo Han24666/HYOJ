@@ -9,21 +9,23 @@
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="index.html">HYOJ</a>
+      <a class="brand" href="index.html" id="site-name">HYOJ</a>
       <span class="brand-sub">零成本在线评测系统</span>
       <div class="user-box" id="user-box"></div>
     </div>
   </header>
 
   <main class="container">
-    <h1>题目列表</h1>
-    <p class="muted">选择一道题目开始练习，提交代码后自动评测。</p>
-    <table class="table" id="problem-table">
-      <thead>
-        <tr><th>编号</th><th>标题</th><th>难度</th><th>时间限制</th><th>内存限制</th></tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <section class="hero">
+      <h1 id="hero-title">欢迎来到 HYOJ</h1>
+      <p class="muted">选择题目、编写代码、在线判题，一站式刷题体验。</p>
+      <a class="btn btn-hero" href="problem.html">进入题目列表</a>
+    </section>
+
+    <section class="panel">
+      <h2 id="board-title">公告板</h2>
+      <div id="announcement-board"></div>
+    </section>
   </main>
 
   <footer class="container footer">
@@ -33,6 +35,8 @@
   <script src="js/config.js"></script>
   <script src="data/problems.js"></script>
   <script src="data/users.js"></script>
+  <script src="data/announcements.js"></script>
+  <script src="data/settings.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/store.js"></script>
   <script src="js/sync.js"></script>
