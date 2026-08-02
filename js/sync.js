@@ -233,6 +233,38 @@ window.OJ_SYNC = (() => {
     }
   }
 
+  // 拉取仓库里最新的账号数据（登录前刷新用，避免页面数据过期）
+  // 优先用 raw 免 Token 地址（所有访客都可用），失败时回退到 API
+  async function fetchLatestUsers() {
+    const s = getSettings();
+    const repoCfg = (window.OJ_CONFIG && window.OJ_CONFIG.repo) || {};
+    const owner = (s && s.owner) || repoCfg.owner;
+    const repo = (s && s.repo) || repoCfg.repo;
+    const branch = (s && s.branch) || repoCfg.branch || "main";
+    if (!owner || !repo) return null;
+
+    try {
+      const url = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" +
+        encodeURIComponent(branch) + "/data/users.js";
+      const res = await fetch(url);
+      if (res.ok) {
+        const parsed = parseDataFile(await res.text());
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) { /* 继续尝试 API */ }
+
+    if (s && s.token) {
+      try {
+        const latest = await getFile("data/users.js");
+        if (latest.exists) {
+          const parsed = parseDataFile(latest.text);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) { /* 忽略 */ }
+    }
+    return null;
+  }
+
   // 立即同步全部数据文件
   async function syncAll(problems, users) {
     const r1 = await commitFile("data/problems.js", problemsFileContent(problems), "HYOJ: sync problems");
@@ -252,6 +284,7 @@ window.OJ_SYNC = (() => {
     commitFile: commitFile,
     commitProblems: commitProblems,
     commitUsers: commitUsers,
+    fetchLatestUsers: fetchLatestUsers,
     syncAll: syncAll
   };
 })();

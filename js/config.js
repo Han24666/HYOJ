@@ -10,6 +10,11 @@ window.OJ_CONFIG = {
   // 如果未来官方接口要求 API 密钥，在这里填写即可（可选）
   authToken: "",
 
+  // 部署的 GitHub 仓库（公开信息，不是密钥）。
+  // 登录时会从这里拉取最新账号数据，避免"刚注册却登录不上"；
+  // 换仓库部署时记得修改这里。
+  repo: { owner: "Han24666", repo: "HYOJ", branch: "main" },
+
   pollIntervalMs: 1200,   // 轮询评测状态的间隔
   pollTimeoutMs: 90000,   // 单个测试点等待上限
 

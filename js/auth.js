@@ -9,6 +9,7 @@
 
 window.OJ_AUTH = (() => {
   const LOCAL_KEY = "hyoj-users";
+  const CACHE_KEY = "hyoj-users-latest";
   const SESSION_KEY = "hyoj-session";
   // 管理员名单：这些用户名的账号自动拥有管理员权限
   const ADMIN_NAMES = ["Han24666"];
@@ -41,9 +42,39 @@ window.OJ_AUTH = (() => {
     localStorage.removeItem(LOCAL_KEY);
   }
 
-  // 全部账号 = 数据文件账号 + 本地未同步账号（本地优先）
+  function getUsersCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+      return (c && typeof c === "object" && !Array.isArray(c)) ? c : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function setUsersCache(u) {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(u));
+  }
+
+  // 全部账号 = 数据文件账号 + 最近一次从仓库拉取的账号 + 本地未同步账号（后者优先）
   function getAllUsers() {
-    return Object.assign({}, fileUsers(), getLocalUsers());
+    return Object.assign({}, fileUsers(), getUsersCache(), getLocalUsers());
+  }
+
+  // 登录前刷新：从 GitHub 拉取最新账号并缓存（失败时静默使用已有数据）
+  async function refreshLatestUsers() {
+    const sync = window.OJ_SYNC;
+    if (!sync || !sync.fetchLatestUsers) return null;
+    try {
+      const latest = await sync.fetchLatestUsers();
+      if (latest) {
+        setUsersCache(latest);
+        if (window.OJ_DATA) {
+          window.OJ_DATA.users = Object.assign({}, fileUsers(), latest);
+        }
+        return latest;
+      }
+    } catch (e) { /* 忽略，使用已有数据 */ }
+    return null;
   }
 
   // 密码哈希：优先 SHA-256，不可用时降级为简单哈希
@@ -130,6 +161,7 @@ window.OJ_AUTH = (() => {
         }
         window.OJ_DATA = window.OJ_DATA || {};
         window.OJ_DATA.users = result.merged;
+        setUsersCache(result.merged);
         clearLocalUsers();
         localStorage.setItem(SESSION_KEY, name);
         return { ok: true, synced: true };
@@ -145,6 +177,7 @@ window.OJ_AUTH = (() => {
 
   async function login(username, password) {
     const name = (username || "").trim();
+    await refreshLatestUsers();
     const user = getAllUsers()[name];
     if (!user || user.pass !== await hashPassword(password)) {
       return { ok: false, msg: "用户名或密码错误" };
@@ -162,6 +195,7 @@ window.OJ_AUTH = (() => {
     const merged = getAllUsers();
     window.OJ_DATA = window.OJ_DATA || {};
     window.OJ_DATA.users = merged;
+    setUsersCache(merged);
     clearLocalUsers();
   }
 
@@ -172,6 +206,7 @@ window.OJ_AUTH = (() => {
     }
     window.OJ_DATA = window.OJ_DATA || {};
     window.OJ_DATA.users = users;
+    setUsersCache(users);
     clearLocalUsers();
   }
 
@@ -260,6 +295,7 @@ window.OJ_AUTH = (() => {
   document.addEventListener("DOMContentLoaded", () => {
     initHeader();
     bindForms();
+    refreshLatestUsers(); // 后台刷新账号，尽量不等 Pages 重建
   });
 
   return {
