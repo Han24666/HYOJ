@@ -14,28 +14,13 @@ window.OJ_DATA.problems = [
     "outputFormat": "输出一个整数，表示 `a + b` 的结果。",
     "hint": "注意使用 64 位整数（C/C++ 用 long long，Java 用 long），避免溢出。",
     "samples": [
-      {
-        "input": "1 2",
-        "output": "3"
-      }
+      { "input": "1 2", "output": "3" }
     ],
     "testCases": [
-      {
-        "input": "1 2",
-        "output": "3"
-      },
-      {
-        "input": "-5 8",
-        "output": "3"
-      },
-      {
-        "input": "0 0",
-        "output": "0"
-      },
-      {
-        "input": "123456789 987654321",
-        "output": "1111111110"
-      }
+      { "input": "1 2", "output": "3" },
+      { "input": "-5 8", "output": "3" },
+      { "input": "0 0", "output": "0" },
+      { "input": "123456789 987654321", "output": "1111111110" }
     ]
   },
   {
@@ -49,32 +34,14 @@ window.OJ_DATA.problems = [
     "outputFormat": "输出 `even` 或 `odd`。",
     "hint": "负数也可以判断奇偶。Python 中 `n % 2` 对负数会得到 `-1`，可用 `(n % 2 + 2) % 2` 处理。",
     "samples": [
-      {
-        "input": "4",
-        "output": "even"
-      }
+      { "input": "4", "output": "even" }
     ],
     "testCases": [
-      {
-        "input": "4",
-        "output": "even"
-      },
-      {
-        "input": "7",
-        "output": "odd"
-      },
-      {
-        "input": "0",
-        "output": "even"
-      },
-      {
-        "input": "-3",
-        "output": "odd"
-      },
-      {
-        "input": "-8",
-        "output": "even"
-      }
+      { "input": "4", "output": "even" },
+      { "input": "7", "output": "odd" },
+      { "input": "0", "output": "even" },
+      { "input": "-3", "output": "odd" },
+      { "input": "-8", "output": "even" }
     ]
   },
   {
@@ -88,32 +55,14 @@ window.OJ_DATA.problems = [
     "outputFormat": "输出一个整数，表示 `n!` 的值。",
     "hint": "可以用循环累乘，注意 `0! = 1`。",
     "samples": [
-      {
-        "input": "5",
-        "output": "120"
-      }
+      { "input": "5", "output": "120" }
     ],
     "testCases": [
-      {
-        "input": "0",
-        "output": "1"
-      },
-      {
-        "input": "1",
-        "output": "1"
-      },
-      {
-        "input": "5",
-        "output": "120"
-      },
-      {
-        "input": "10",
-        "output": "3628800"
-      },
-      {
-        "input": "12",
-        "output": "479001600"
-      }
+      { "input": "0", "output": "1" },
+      { "input": "1", "output": "1" },
+      { "input": "5", "output": "120" },
+      { "input": "10", "output": "3628800" },
+      { "input": "12", "output": "479001600" }
     ]
   }
 ];

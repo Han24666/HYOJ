@@ -1,0 +1,261 @@
+:root {
+  --bg: #f6f7fb;
+  --panel: #ffffff;
+  --text: #1f2430;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --accent: #3b6ef6;
+  --green: #16a34a;
+  --red: #dc2626;
+  --orange: #d97706;
+  --yellow: #b45309;
+  --gray: #6b7280;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.container { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+
+.topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
+.topbar-inner { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; }
+.brand { font-size: 22px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.brand-sub { color: var(--muted); font-size: 13px; }
+
+main.container { padding-top: 24px; padding-bottom: 40px; }
+h1 { font-size: 24px; }
+.muted { color: var(--muted); }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--panel);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+.table th, .table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.table th { background: #fafbfc; font-weight: 600; }
+.table a { color: var(--accent); text-decoration: none; }
+.table a:hover { text-decoration: underline; }
+
+.tag {
+  display: inline-block;
+  background: #eef2ff;
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  margin-right: 6px;
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin: 18px 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+
+.block h2, .panel h2 { font-size: 17px; margin: 18px 0 6px; }
+.block:first-of-type h2 { margin-top: 0; }
+
+code {
+  background: #f1f3f7;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: .9em;
+}
+
+pre {
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sample-box pre {
+  background: #f6f7fb;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.sample-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.sample-box { flex: 1; min-width: 200px; }
+.sample-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+
+.row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+select, textarea { font: inherit; }
+select {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+textarea {
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.btn {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 22px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+
+.verdict {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.verdict.big { padding: 6px 18px; font-size: 15px; }
+.verdict.ac { background: #dcfce7; color: var(--green); }
+.verdict.wa, .verdict.re { background: #fee2e2; color: var(--red); }
+.verdict.tle { background: #ffedd5; color: var(--orange); }
+.verdict.ce { background: #fef9c3; color: var(--yellow); }
+.verdict.ie, .verdict.err { background: #f3f4f6; color: var(--gray); }
+.verdict.pending { background: #e0e7ff; color: var(--accent); }
+
+.footer { padding: 24px 20px; font-size: 13px; }
+.empty { padding: 30px 0; color: var(--muted); }
+
+/* ---------- 登录 / 注册 ---------- */
+.user-box {
+  margin-left: auto;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 14px;
+}
+.user-box a { color: var(--accent); text-decoration: none; }
+.user-box a:hover { text-decoration: underline; }
+.user-name { color: var(--text); font-weight: 600; }
+
+.auth-card {
+  max-width: 380px;
+  margin: 48px auto;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 26px 28px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+.auth-card h1 { font-size: 22px; margin: 0 0 4px; }
+.auth-card .muted { font-size: 13px; }
+
+.form-row { margin: 14px 0; }
+.form-row label { display: block; font-size: 14px; margin-bottom: 6px; }
+.form-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+.form-input:focus {
+  outline: 2px solid #c7d7fe;
+  border-color: var(--accent);
+}
+.form-error {
+  color: var(--red);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.btn-block { width: 100%; margin-top: 6px; }
+.center { text-align: center; }
+
+/* ---------- 管理后台 ---------- */
+h3 { font-size: 15px; margin: 18px 0 8px; }
+.case-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: start;
+  margin-bottom: 10px;
+}
+.case-row textarea { min-height: 84px; }
+.case-row .btn-ghost { margin-top: 22px; }
+.btn-ghost {
+  background: transparent;
+  color: var(--red);
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.btn-ghost:hover { background: #fef2f2; }
+.btn-neutral {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid #c7d7fe;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.btn-neutral:hover { background: #eef2ff; }
+.upload-label { display: inline-block; cursor: pointer; }
+.admin-actions { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+.form-success {
+  color: var(--green);
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.details-code { margin-top: 4px; }
+.details-code summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.code-copy {
+  width: 100%;
+  min-height: 120px;
+  margin-top: 6px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+}
+.ops a { margin-right: 10px; }
+
+/* ---------- ZIP 测试数据上传 ---------- */
+.zip-box {
+  background: #fafbfc;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.zip-box .row { margin-bottom: 0; }
+input[type="file"] { font-size: 13px; }
