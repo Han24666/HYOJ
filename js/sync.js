@@ -11,7 +11,12 @@
 window.OJ_SYNC = (() => {
   const SETTINGS_KEY = "hyoj-github-settings";
   const API_BASE = "https://api.github.com";
-  const MAX_RETRY = 3;
+  const MAX_RETRY = 5;
+  const RETRY_DELAY_MS = 500;
+
+  function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+  }
 
   function getSettings() {
     try {
@@ -162,6 +167,7 @@ window.OJ_SYNC = (() => {
         if (e.status !== 409 || i >= MAX_RETRY) throw e;
         const again = await getFile(path);
         sha = again.exists ? again.sha : null;
+        await sleep(RETRY_DELAY_MS);
       }
     }
   }
@@ -196,6 +202,7 @@ window.OJ_SYNC = (() => {
       } catch (e) {
         if (e.status !== 409 || attempts >= MAX_RETRY) throw e;
         attempts++;
+        await sleep(RETRY_DELAY_MS);
       }
     }
   }
@@ -229,6 +236,7 @@ window.OJ_SYNC = (() => {
       } catch (e) {
         if (e.status !== 409 || attempts >= MAX_RETRY) throw e;
         attempts++;
+        await sleep(RETRY_DELAY_MS);
       }
     }
   }

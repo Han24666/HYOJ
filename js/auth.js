@@ -166,6 +166,13 @@ window.OJ_AUTH = (() => {
         localStorage.setItem(SESSION_KEY, name);
         return { ok: true, synced: true };
       } catch (e) {
+        // 并发提交可能已经成功：检查仓库最新数据，避免误报失败
+        try {
+          const latest = await sync.fetchLatestUsers();
+          if (latest && latest[name]) {
+            return { ok: false, msg: "该用户名刚刚已注册成功（存在并发提交），请直接尝试登录" };
+          }
+        } catch (e2) { /* 忽略 */ }
         return { ok: false, msg: "GitHub 同步失败，注册未完成：" + e.message };
       }
     }
@@ -246,25 +253,32 @@ window.OJ_AUTH = (() => {
   function bindForms() {
     const loginForm = document.getElementById("login-form");
     if (loginForm) {
+      const btn = loginForm.querySelector("button[type='submit']");
       loginForm.addEventListener("submit", async e => {
         e.preventDefault();
         const errEl = document.getElementById("form-error");
         errEl.hidden = true;
-        const res = await login(
-          document.getElementById("username").value,
-          document.getElementById("password").value
-        );
-        if (!res.ok) {
-          errEl.textContent = res.msg;
-          errEl.hidden = false;
-          return;
+        if (btn) btn.disabled = true; // 防止重复点击
+        try {
+          const res = await login(
+            document.getElementById("username").value,
+            document.getElementById("password").value
+          );
+          if (!res.ok) {
+            errEl.textContent = res.msg;
+            errEl.hidden = false;
+            return;
+          }
+          location.href = getReturnUrl();
+        } finally {
+          if (btn) btn.disabled = false;
         }
-        location.href = getReturnUrl();
       });
     }
 
     const regForm = document.getElementById("register-form");
     if (regForm) {
+      const btn = regForm.querySelector("button[type='submit']");
       regForm.addEventListener("submit", async e => {
         e.preventDefault();
         const errEl = document.getElementById("form-error");
@@ -278,16 +292,21 @@ window.OJ_AUTH = (() => {
           errEl.hidden = false;
           return;
         }
-        const res = await register(username, password);
-        if (!res.ok) {
-          errEl.textContent = res.msg;
-          errEl.hidden = false;
-          return;
+        if (btn) btn.disabled = true; // 防止重复点击
+        try {
+          const res = await register(username, password);
+          if (!res.ok) {
+            errEl.textContent = res.msg;
+            errEl.hidden = false;
+            return;
+          }
+          if (res.synced === false) {
+            alert("注册成功，但未配置 GitHub 同步，账号仅保存在当前浏览器（换浏览器需重新注册）。");
+          }
+          location.href = getReturnUrl();
+        } finally {
+          if (btn) btn.disabled = false;
         }
-        if (res.synced === false) {
-          alert("注册成功，但未配置 GitHub 同步，账号仅保存在当前浏览器（换浏览器需重新注册）。");
-        }
-        location.href = getReturnUrl();
       });
     }
   }
