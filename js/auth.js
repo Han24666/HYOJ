@@ -97,13 +97,12 @@ window.OJ_AUTH = (() => {
       return { ok: false, msg: "该用户名已被注册" };
     }
 
-    const updated = Object.assign({}, users, {
-      [name]: {
-        pass: await hashPassword(password),
-        role: ADMIN_NAMES.indexOf(name) !== -1 ? "admin" : "user",
-        createdAt: Date.now()
-      }
-    });
+    const newUser = {
+      pass: await hashPassword(password),
+      role: ADMIN_NAMES.indexOf(name) !== -1 ? "admin" : "user",
+      createdAt: Date.now()
+    };
+    const updated = Object.assign({}, users, { [name]: newUser });
 
     const sync = window.OJ_SYNC;
     // 本地服务器模式：直接写入仓库 data/users.js
@@ -122,9 +121,15 @@ window.OJ_AUTH = (() => {
     // 配置了 GitHub 同步 → 提交账号到 data/users.js
     if (sync && sync.isConfigured()) {
       try {
-        await sync.commitFile("data/users.js", sync.usersFileContent(updated), "HYOJ: register " + name);
+        const result = await sync.commitUsers(
+          { [name]: newUser },
+          "HYOJ: register " + name
+        );
+        if (result.conflict) {
+          return { ok: false, msg: "该用户名已被注册（仓库最新数据中已存在）" };
+        }
         window.OJ_DATA = window.OJ_DATA || {};
-        window.OJ_DATA.users = updated;
+        window.OJ_DATA.users = result.merged;
         clearLocalUsers();
         localStorage.setItem(SESSION_KEY, name);
         return { ok: true, synced: true };

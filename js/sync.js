@@ -1,7 +1,9 @@
 /* ============================================================
  * GitHub 同步：把数据文件提交回仓库，实现跨浏览器、跨设备共享
+ *
  * - 数据保存在 data/problems.js 和 data/users.js
- * - 配置一次仓库 + Token 后，后台的保存/删除、注册账号都会自动提交
+ * - 提交前先读取仓库最新内容再合并，避免"过期页面覆盖新数据"
+ * - 遇到 409（文件被并发更新，版本号不匹配）自动重新读取并重试
  * - 提交后 GitHub Pages 约 1~3 分钟自动重建，所有访问者看到新数据
  * ============================================================ */
 "use strict";
@@ -9,6 +11,7 @@
 window.OJ_SYNC = (() => {
   const SETTINGS_KEY = "hyoj-github-settings";
   const API_BASE = "https://api.github.com";
+  const MAX_RETRY = 3;
 
   function getSettings() {
     try {
@@ -80,6 +83,12 @@ window.OJ_SYNC = (() => {
     return JSON.parse(m[1]);
   }
 
+  function decodeBase64(s) {
+    const bin = atob(s);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
   async function request(method, path, body) {
     const s = getSettings();
     const headers = {
@@ -101,32 +110,130 @@ window.OJ_SYNC = (() => {
     return { ok: res.ok, status: res.status, data: data };
   }
 
-  // 提交单个文件到仓库（文件存在则更新，不存在则新建）
-  async function commitFile(path, content, message) {
+  // 读取仓库文件的最新内容
+  async function getFile(path) {
     const s = getSettings();
     const apiPath = "/repos/" + s.owner + "/" + s.repo + "/contents/" + path;
-    let sha = null;
-    const getRes = await request("GET", apiPath + "?ref=" + encodeURIComponent(s.branch));
-    if (getRes.ok && getRes.data && getRes.data.sha) sha = getRes.data.sha;
+    const res = await request("GET", apiPath + "?ref=" + encodeURIComponent(s.branch));
+    if (res.status === 404) return { exists: false };
+    if (!res.ok) {
+      throw new Error(
+        "读取仓库文件失败 (HTTP " + res.status + "): " +
+        ((res.data && res.data.message) || "未知错误")
+      );
+    }
+    return {
+      exists: true,
+      sha: res.data.sha,
+      text: res.data.encoding === "base64" ? decodeBase64(res.data.content) : (res.data.content || "")
+    };
+  }
 
+  // 写入文件（带 sha 乐观锁；GitHub 用它检测并发更新）
+  async function putFile(path, content, sha, message) {
+    const s = getSettings();
+    const apiPath = "/repos/" + s.owner + "/" + s.repo + "/contents/" + path;
     const payload = {
       message: message,
       branch: s.branch,
       content: btoa(unescape(encodeURIComponent(content)))
     };
     if (sha) payload.sha = sha;
-
-    const putRes = await request("PUT", apiPath, JSON.stringify(payload));
-    if (!putRes.ok) {
-      throw new Error(
-        "GitHub 提交失败 (HTTP " + putRes.status + "): " +
-        ((putRes.data && putRes.data.message) || "未知错误")
+    const res = await request("PUT", apiPath, JSON.stringify(payload));
+    if (!res.ok) {
+      const err = new Error(
+        "GitHub 提交失败 (HTTP " + res.status + "): " +
+        ((res.data && res.data.message) || "未知错误")
       );
+      err.status = res.status;
+      throw err;
     }
-    return putRes.data;
+    return res.data;
   }
 
-  // 同步全部数据文件
+  // 通用提交：409（文件刚被并发更新）时重新读取最新版本后重试
+  async function commitFile(path, content, message) {
+    const latest = await getFile(path);
+    let sha = latest.exists ? latest.sha : null;
+    for (let i = 0; ; i++) {
+      try {
+        return await putFile(path, content, sha, message);
+      } catch (e) {
+        if (e.status !== 409 || i >= MAX_RETRY) throw e;
+        const again = await getFile(path);
+        sha = again.exists ? again.sha : null;
+      }
+    }
+  }
+
+  // 合并提交题目：以仓库最新内容为基础应用变更（add / remove），防止覆盖并发改动
+  async function commitProblems(opts, message) {
+    let attempts = 0;
+    for (;;) {
+      const latest = await getFile("data/problems.js");
+      let current = [];
+      if (latest.exists) {
+        try {
+          const parsed = parseDataFile(latest.text);
+          if (Array.isArray(parsed)) current = parsed;
+        } catch (e) { /* 文件损坏时从空列表开始 */ }
+      }
+      if (opts.add) {
+        const idx = current.findIndex(p => p.id === opts.add.id);
+        current = idx === -1
+          ? current.concat([opts.add])
+          : current.map(p => (p.id === opts.add.id ? opts.add : p));
+      }
+      if (opts.remove) current = current.filter(p => p.id !== opts.remove);
+      try {
+        await putFile(
+          "data/problems.js",
+          problemsFileContent(current),
+          latest.exists ? latest.sha : null,
+          message
+        );
+        return current;
+      } catch (e) {
+        if (e.status !== 409 || attempts >= MAX_RETRY) throw e;
+        attempts++;
+      }
+    }
+  }
+
+  // 合并提交账号：以仓库最新 users.js 为基础加入新账号
+  // 若最新文件里已存在同名账号，返回 { conflict: 用户名 }
+  async function commitUsers(newUserMap, message) {
+    const names = Object.keys(newUserMap);
+    let attempts = 0;
+    for (;;) {
+      const latest = await getFile("data/users.js");
+      let current = {};
+      if (latest.exists) {
+        try {
+          const parsed = parseDataFile(latest.text);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) current = parsed;
+        } catch (e) { /* 忽略 */ }
+      }
+      for (const n of names) {
+        if (current[n]) return { conflict: n };
+      }
+      const merged = Object.assign({}, current, newUserMap);
+      try {
+        await putFile(
+          "data/users.js",
+          usersFileContent(merged),
+          latest.exists ? latest.sha : null,
+          message
+        );
+        return { merged: merged };
+      } catch (e) {
+        if (e.status !== 409 || attempts >= MAX_RETRY) throw e;
+        attempts++;
+      }
+    }
+  }
+
+  // 立即同步全部数据文件
   async function syncAll(problems, users) {
     const r1 = await commitFile("data/problems.js", problemsFileContent(problems), "HYOJ: sync problems");
     const r2 = await commitFile("data/users.js", usersFileContent(users), "HYOJ: sync users");
@@ -143,6 +250,8 @@ window.OJ_SYNC = (() => {
     usersFileContent: usersFileContent,
     parseDataFile: parseDataFile,
     commitFile: commitFile,
+    commitProblems: commitProblems,
+    commitUsers: commitUsers,
     syncAll: syncAll
   };
 })();

@@ -57,27 +57,36 @@ window.OJ_STORE = (() => {
     clearOverlay();
   }
 
-  async function syncIfConfigured(message) {
+  // 用合并后的最新列表更新运行时数据并清空覆盖层
+  function markSyncedFrom(list) {
+    window.OJ_DATA = window.OJ_DATA || {};
+    window.OJ_DATA.problems = list;
+    clearOverlay();
+  }
+
+  async function syncIfConfigured(message, delta) {
     const sync = window.OJ_SYNC;
-    if (sync) {
-      // 本地服务器模式：直接写入仓库数据文件
-      if (sync.isLocalMode()) {
-        try {
-          await sync.saveLocalFile("data/problems.js", sync.problemsFileContent(getAllProblems()));
-          markSynced();
-          return { ok: true, synced: true, mode: "local" };
-        } catch (e) {
-          return { ok: true, synced: false, warning: e.message };
-        }
+    if (!sync) return { ok: true, synced: false };
+
+    // 本地服务器模式：直接写入仓库数据文件
+    if (sync.isLocalMode()) {
+      try {
+        await sync.saveLocalFile("data/problems.js", sync.problemsFileContent(getAllProblems()));
+        markSynced();
+        return { ok: true, synced: true, mode: "local" };
+      } catch (e) {
+        return { ok: true, synced: false, warning: e.message };
       }
-      if (sync.isConfigured()) {
-        try {
-          await sync.commitFile("data/problems.js", sync.problemsFileContent(getAllProblems()), message);
-          markSynced();
-          return { ok: true, synced: true, mode: "github" };
-        } catch (e) {
-          return { ok: true, synced: false, warning: e.message };
-        }
+    }
+
+    // GitHub 同步：合并到仓库最新内容后提交
+    if (sync.isConfigured()) {
+      try {
+        const merged = await sync.commitProblems(delta, message);
+        markSyncedFrom(merged);
+        return { ok: true, synced: true, mode: "github" };
+      } catch (e) {
+        return { ok: true, synced: false, warning: e.message };
       }
     }
     return { ok: true, synced: false };
@@ -85,12 +94,12 @@ window.OJ_STORE = (() => {
 
   async function addProblem(p) {
     writeOverlay(getAllProblems().concat([p]));
-    return syncIfConfigured("HYOJ: add problem " + p.id);
+    return syncIfConfigured("HYOJ: add problem " + p.id, { add: p });
   }
 
   async function removeProblem(id) {
     writeOverlay(getAllProblems().filter(p => p.id !== id));
-    return syncIfConfigured("HYOJ: remove problem " + id);
+    return syncIfConfigured("HYOJ: remove problem " + id, { remove: id });
   }
 
   // 导入数据文件内容（替换当前运行时数据）
